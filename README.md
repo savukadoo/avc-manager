@@ -35,7 +35,7 @@ The measured reference device is a 1280 × 720 CC3 at 160 dpi with Android text 
 
 ## Build
 
-Set `ANDROID_JAR`, `BUILD_TOOLS`, `JAVA_HOME`, and `ANDROID_NDK_HOME`. Release builds also require an existing `CC3_SIGNING_KEY` and a private `CC3_SIGNING_PASSWORD_FILE`, both outside the checkout and mode 0600. Run `bash tools/verify.sh` for host/security tests, warning-gated Java compilation, vendored source lock/SBOM, native analysis, local Semgrep checks, signed build and APK hardening checks. Install Semgrep 1.136.0 or set `SEMGREP_BIN` to its executable.
+Set `ANDROID_JAR`, `BUILD_TOOLS`, `JAVA_HOME`, and `ANDROID_NDK_HOME`. Release builds also require an existing `CC3_SIGNING_KEY` and a private `CC3_SIGNING_PASSWORD_FILE`, both outside the checkout and mode 0600. Run `bash tools/verify.sh` for host/security tests, warning-gated Java compilation, vendored source lock/SBOM, native analysis, local Opengrep checks, signed build and APK hardening checks. Install [Opengrep](https://github.com/opengrep/opengrep/releases/tag/v2.2.0) for local verification or set `OPENGREP_BIN` to its executable. CI checks the SHA-256 of the pinned Linux binary.
 
 With the toolchain paths set, run the development checks with the following command.
 
