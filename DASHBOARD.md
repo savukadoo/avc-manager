@@ -2,7 +2,7 @@
 
 Open **AVC Manager → Appearance**. Select a layout and tap **Full-screen preview**. The preview uses the Home renderer with the selected colour and pending background, clock face, tile count, panel-heading preference and chosen apps. **Back to Appearance** returns to the pending selection. **Apply to Home** saves the pending layout choices.
 
-The six Home compositions fit the [recorded CC3 profile](tools/cc3-display-profile.json) without vertical or horizontal scrolling: **1280 × 720, 160 dpi, 1.5× text**, a 60-pixel TEYES top bar, and app bounds **(0, 60)–(1280, 720)**. App icons are 64 dp; Home tiles and dock controls target at least 76 × 76 dp.
+The six Home compositions fit the [recorded CC3 profile](tools/cc3-display-profile.json) without vertical or horizontal scrolling: **1280 × 720, 160 dpi, 1.5× text**, a 60-pixel TEYES top bar, and app bounds **(0, 60)–(1280, 720)**. Home tiles and dock controls target at least 76 × 76 dp.
 
 | Layout | Home composition | Design source |
 | --- | --- | --- |
@@ -37,8 +37,10 @@ For **Clock & Favourites**, open **Appearance → Clock & tiles**:
 On Clock & Favourites, tap an empty **Add shortcut** (+) tile. The shared **Home shortcuts** picker includes these sources:
 
 - **AVC Manager:** Vehicle dashboard, Entertainment, Music, Video, Sound, Wireless, Firewall, Appearance and Controls. Each uses its matching Manager icon.
-- **Installed apps:** the existing launchable apps and their original labels/icons.
+- **Installed apps:** launchable apps with AVC-styled icon tiles.
 - **Vehicle metrics:** individual readings from the active profile.
+
+Home, the shortcut picker, layout previews and All apps share the same icon style. Built-in controls such as radio, phone projection and AUX use AVC symbols. Other apps display their installed artwork in a badge that follows the theme, with initials when no artwork is available.
 
 Choose **AVC Manager → Music** or **Video** to pin a direct link to that Entertainment library. Either shortcut opens the chosen tab without starting playback.
 
@@ -46,7 +48,7 @@ Selections remain in the draft while switching sources. Tap **Save** to place th
 
 **Vehicle dashboard** always opens Dashboard, including after the last Vehicle page was Sensors or Faults. **Entertainment** opens the integrated player section. Shortcuts open the normal sections without pressing playback, firewall or debugging actions. Existing configured OBD auto-connect and firewall persistence keep their normal behavior.
 
-**Vehicle metrics** in the shortcut picker lists readings for the active vehicle profile. Select up to four and tap **Save**. An existing installation starts with its previous shortcut order. Use **Arrange** to place a reading alongside your apps or move it into a visible position. Tap a reading to open its history. The Home and Vehicle screens share one adapter session. Auto-connect uses the adapter saved under **Controls → Vehicle**. If you connect manually, switch directly from Vehicle to Home to continue that session. A last reading is labelled when it stops updating.
+**Vehicle metrics** in the shortcut picker lists readings for the active vehicle profile. Select up to four and tap **Save**. An existing installation starts with its previous shortcut order. Use **Arrange** to place a reading alongside your apps or move it into a visible position. Tap a reading to open its history. **Close** and Android Back return to Home when you open the history there. The Home and Vehicle screens share one adapter session. Auto-connect uses the adapter saved under **Controls → Vehicle**. If you connect manually, switch directly from Vehicle to Home to continue that session. Pinned stats centre the sensor name, reading and status. Coolant, engine speed, manifold pressure, ECU voltage and DPF accumulation each have a distinct icon beside the name.
 
 The same tiles render in Home and full-screen preview. **Appearance → Choose Home shortcuts** opens this picker when all Home slots are filled. App package identifiers remain unchanged in saved preferences; function identifiers occupy a separate namespace and do not create fake installed apps or extra All apps entries.
 
@@ -54,7 +56,7 @@ The same tiles render in Home and full-screen preview. **Appearance → Choose H
 
 The overview has four entries: **App colours**, **Background**, **Clock & tiles**, and **Sidebar**. These open in-app choosers. The fixed action bar contains Apply to Home, Full-screen preview and Choose Home shortcuts.
 
-**App colours** applies one palette to Manager, full-screen preview and Home. Midnight Blue takes its indigo panels and cyan highlights from the CC3 Home shown by TEYES. Obsidian takes its graphite panels from the CC4 map and media screen, with ice blue for selected controls. Dusk and Copper provide plum and warm alternatives. Each option shows its accent next to its name. Choosing a colour updates AVC Home and Manager immediately. A pending layout still needs **Apply to Home**. [TEYES CC3 reference](https://www.teyes.com.au/cdn/shop/files/cc3_thumnail_teyes_australia.jpg) · [TEYES CC4 reference](https://www.teyes.com.au/cdn/shop/files/S289070a0a4ff466dbc81e713ea9a2d6eE_360x.webp?v=1780001784)
+**App colours** applies one palette to Manager, full-screen preview and Home. Midnight Blue pairs slate panels with CC3-inspired cyan accents. It uses side-by-side shortcut icons and labels on wide Clock & Favourites layouts and aligns Vehicle readings with their units. Four-Panel Grid also uses side-by-side icons and labels on wide displays to fit its shorter tiles. Obsidian takes its graphite panels from the CC4 map and media screen, with ice blue for selected controls. Dusk and Copper provide plum and warm alternatives. Each option shows its accent next to its name. Choosing a colour updates AVC Home and Manager immediately. A pending layout still needs **Apply to Home**. [TEYES CC3 reference](https://www.teyes.com.au/cdn/shop/files/cc3_thumnail_teyes_australia.jpg) · [TEYES CC4 reference](https://www.teyes.com.au/cdn/shop/files/S289070a0a4ff466dbc81e713ea9a2d6eE_360x.webp?v=1780001784)
 
 **Background** presents nine choices at once on the reference profile:
 
@@ -72,9 +74,11 @@ The overview has four entries: **App colours**, **Background**, **Clock & tiles*
 
 Bundled images and artwork load locally. **Image credits** in the chooser lists their sources. Your photo can use a downloaded image whose usage terms permit it.
 
-**Clock & tiles** offers **Digital**, **Analogue**, **Split**, and **Stacked** faces for Clock & Favourites. The clock follows the device's local time, date and 12/24-hour preference. Face and tile-count choices stay pending until Apply to Home. Cancel in the clock chooser restores the choices from when it was opened.
+**Clock & tiles** offers **Digital**, **Analogue**, **Split**, and **Stacked** faces for Clock & Favourites. The clock follows the device's local time, date and 12/24-hour preference. Analogue shows the dial with the date below it. Face and tile-count choices stay pending until Apply to Home. Cancel in the clock chooser restores the choices from when it was opened.
 
 **Panel headings** in the same chooser has **Show headings** and **Hide headings**. It applies to all six Home layouts, including Local time, Favourites, Navigation and Media card titles. Existing installations start with headings shown. Select **Done**, preview if desired, then **Apply to Home** to save. Cancel restores the earlier draft. App labels and weather readings keep their names. The timezone info icon sits beside the date with either choice.
+
+**Stat names** in **Clock & tiles** controls the labels on pinned vehicle readings across all Home layouts. **Hide names** shows the icon, reading, unit and status on tiles with a dedicated icon. Other readings keep their name. Choose **Done**, then **Apply to Home** to save.
 
 ## Home app and controls
 
