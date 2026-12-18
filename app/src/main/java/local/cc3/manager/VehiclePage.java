@@ -1362,16 +1362,20 @@ final class VehiclePage {
         return technical;
     }
 
-    void openHomeMetric(String id) {
-        if (engine.profile().sensor(id) != null) sensorDetails(id, -1);
+    void openHomeMetric(String id, Runnable onClose) {
+        if (engine.profile().sensor(id) != null) sensorDetails(id, -1, onClose);
     }
 
     private void sensorDetails(String id, int slot) {
+        sensorDetails(id, slot, null);
+    }
+
+    private void sensorDetails(String id, int slot, Runnable onClose) {
         if (sensorDialog != null)
             sensorDialog.dismiss();
         ObdPid pid = ObdPid.byId(id);
         if (!pid.category.isEmpty()) {
-            categoryDetails(pid.category, id, slot);
+            categoryDetails(pid.category, id, slot, onClose);
             return;
         }
         ObdEngine.Reading reading = reading(id);
@@ -1399,7 +1403,7 @@ final class VehiclePage {
                     details.dismiss();
                     showConfiguration();
                 });
-            details.action("Close", true, details::dismiss);
+            addHistoryClose(details, onClose);
             showDialog(details);
             updateSensorDetails();
             return;
@@ -1424,12 +1428,12 @@ final class VehiclePage {
                 details.dismiss();
                 showConfiguration();
             });
-        details.action("Close", true, details::dismiss);
+        addHistoryClose(details, onClose);
         showDialog(details);
         updateSensorDetails();
     }
 
-    private void categoryDetails(String categoryId, String initial, int slot) {
+    private void categoryDetails(String categoryId, String initial, int slot, Runnable onClose) {
         ObdCategory category = engine.profile().category(categoryId);
         Screen.PanelDialog details = activity.new PanelDialog(category.label, 1120,
                 category.help
@@ -1488,9 +1492,21 @@ final class VehiclePage {
                 details.dismiss();
                 showConfiguration();
             });
-        details.action("Close", true, details::dismiss);
+        addHistoryClose(details, onClose);
         showDialog(details);
         selectDpfDetail(initial);
+    }
+
+    private void addHistoryClose(Screen.PanelDialog dialog, Runnable onClose) {
+        if (onClose == null) {
+            dialog.action("Close", true, dialog::dismiss);
+            return;
+        }
+        dialog.action("Close", true, () -> {
+            dialog.dismiss();
+            onClose.run();
+        });
+        dialog.setOnCancelListener(ignored -> onClose.run());
     }
 
     private void selectDpfDetail(String id) {

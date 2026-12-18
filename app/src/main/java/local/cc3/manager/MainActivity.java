@@ -41,6 +41,7 @@ import java.io.IOException;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.util.ArrayList;
+import java.util.function.Consumer;
 
 public final class MainActivity extends Screen {
     private static final int VPN_CONSENT = 21;
@@ -88,6 +89,7 @@ public final class MainActivity extends Screen {
     private String chosenClockFace;
     private int chosenFavouriteTiles;
     private Boolean chosenPanelHeadings;
+    private Boolean chosenStatNames;
     private boolean voiceBusy;
     private String voiceMessage = "";
     private TextView assistantStatus;
@@ -121,6 +123,7 @@ public final class MainActivity extends Screen {
             chosenClockFace = state.getString("chosenClockFace");
             chosenFavouriteTiles = state.getInt("chosenFavouriteTiles");
             if (state.containsKey("chosenPanelHeadings")) chosenPanelHeadings = state.getBoolean("chosenPanelHeadings");
+            if (state.containsKey("chosenStatNames")) chosenStatNames = state.getBoolean("chosenStatNames");
             pendingObdExport = state.getString("pendingObdExport", pendingObdExport);
         }
         // A fresh shortcut takes precedence over an older task's saved page; rotation keeps its draft.
@@ -133,6 +136,7 @@ public final class MainActivity extends Screen {
             chosenClockFace = null;
             chosenFavouriteTiles = 0;
             chosenPanelHeadings = null;
+            chosenStatNames = null;
         }
         if ("Weather".equals(section)) {
             section = "Controls";
@@ -164,7 +168,10 @@ public final class MainActivity extends Screen {
                 && intent.getBooleanExtra("vehicle_dashboard", false)) {
             vehiclePage.showDashboard();
             String metric = intent.getStringExtra("home_metric");
-            if (metric != null) vehiclePage.openHomeMetric(metric);
+            if (metric != null) vehiclePage.openHomeMetric(metric, () -> {
+                intent.removeExtra("home_metric");
+                openHome();
+            });
         }
         if ("Entertainment".equals(section) && entertainmentPage != null) {
             String tab = intent.getStringExtra("media_tab");
@@ -191,6 +198,7 @@ public final class MainActivity extends Screen {
         state.putString("chosenClockFace", chosenClockFace);
         state.putInt("chosenFavouriteTiles", chosenFavouriteTiles);
         if (chosenPanelHeadings != null) state.putBoolean("chosenPanelHeadings", chosenPanelHeadings);
+        if (chosenStatNames != null) state.putBoolean("chosenStatNames", chosenStatNames);
         state.putString("pendingObdExport", pendingObdExport);
     }
 
@@ -235,6 +243,7 @@ public final class MainActivity extends Screen {
             chosenClockFace = null;
             chosenFavouriteTiles = 0;
             chosenPanelHeadings = null;
+            chosenStatNames = null;
         }
         controlDetail = null;
         mobileDetail = null;
@@ -412,9 +421,10 @@ public final class MainActivity extends Screen {
         }
         tab.setSelected(active);
         if (usesNavigationRail()) {
-            styleButton(tab, active ? colors.selection : colors.surface,
-                    active ? colors.ink : colors.muted, 0, 0, colors.accent);
-            if (active) {
+            boolean outlineSelection = active && colors.isMidnightBlue();
+            styleButton(tab, active ? colors.selection : colors.surface, active ? colors.ink : colors.muted,
+                    outlineSelection ? colors.accent : 0, 1, colors.accent);
+            if (active && !outlineSelection) {
                 GradientDrawable marker = shape(colors.accent, 2);
                 marker.setSize(dp(4), dp(28));
                 android.graphics.drawable.LayerDrawable indicator =
@@ -482,7 +492,7 @@ public final class MainActivity extends Screen {
                 item.setMinimumHeight(dp(48));
                 item.setGravity(NavigationStyle.icons(prefs()) ? Gravity.CENTER : Gravity.CENTER_VERTICAL | Gravity.START);
                 LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(-1, 0, 1);
-                bounds.topMargin = dp(10);
+                bounds.topMargin = dp(colors.isMidnightBlue() ? 5 : 10);
                 navigation.addView(item, bounds);
             }
         } else {
@@ -503,13 +513,18 @@ public final class MainActivity extends Screen {
                 : 0);
     }
 
+    private void openHome() {
+        open(new Intent(this, DashboardActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
     private void addManagerBrand(LinearLayout navigation) {
         boolean icons = NavigationStyle.icons(prefs());
-        Button brand = button(icons ? "" : "Home", true, () ->
-                open(new Intent(this, DashboardActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        Button brand = button(icons ? "" : "Home", true, this::openHome);
         brand.setTooltipText("Open Home");
         Drawable house = getDrawable(R.drawable.ic_home_outline).mutate();
-        house.setTint(colors.onAccent);
+        boolean tonedHome = colors.isMidnightBlue();
+        house.setTint(tonedHome ? colors.ink : colors.onAccent);
+        if (tonedHome) styleButton(brand, colors.selection, colors.ink, colors.outline, 1, colors.accent);
         if (icons) {
             // A centred image on a filled button keeps Home distinct from the current-section marker.
             house.setBounds(0, 0, dp(34), dp(34));
@@ -518,7 +533,7 @@ public final class MainActivity extends Screen {
             brand.setText(glyph);
             brand.setGravity(Gravity.CENTER);
         } else inlineButtonIcon(brand, house);
-        brand.setMinHeight(dp(60));
+        brand.setMinHeight(dp(tonedHome ? 76 : 60));
         brand.setPadding(dp(6), dp(4), dp(6), dp(4));
         brand.setContentDescription("AVC Manager · Open Home");
         navigation.addView(brand);
@@ -843,6 +858,7 @@ public final class MainActivity extends Screen {
         if (chosenClockFace == null) chosenClockFace = super.currentClockFace();
         if (chosenFavouriteTiles == 0) chosenFavouriteTiles = super.currentFavouriteTiles();
         if (chosenPanelHeadings == null) chosenPanelHeadings = super.currentPanelHeadings();
+        if (chosenStatNames == null) chosenStatNames = currentStatNames();
         LinearLayout launcher = column();
         boolean wide = paneWidth() >= 960;
         if (wide) {
@@ -886,7 +902,9 @@ public final class MainActivity extends Screen {
         if (!wide) addSection(appearanceOverview());
 
         defaultHome = button("", true, this::requestHome);
-        Button preview = button("Full-screen preview", false, () -> open(DashboardPreviewActivity.intent(this, chosenLayout, currentTheme(), chosenBackground, chosenClockFace, chosenFavouriteTiles, chosenPanelHeadings)));
+        Button preview = button("Full-screen preview", false, () -> open(DashboardPreviewActivity.intent(
+                this, chosenLayout, currentTheme(), chosenBackground, chosenClockFace, chosenFavouriteTiles,
+                chosenPanelHeadings, chosenStatNames)));
         Button apps = button("Choose Home shortcuts", false, () -> DashboardApps.showPicker(this, this::refreshAppearanceSelection));
         LinearLayout actions = row();
         tile(actions, defaultHome); tile(actions, preview); tile(actions, apps);
@@ -1111,8 +1129,9 @@ public final class MainActivity extends Screen {
     private void showClockOptions() {
         final String originalFace = chosenClockFace; final int originalTiles = chosenFavouriteTiles;
         final boolean originalHeadings = chosenPanelHeadings;
+        final boolean originalStatNames = chosenStatNames;
         PanelDialog dialog = new PanelDialog("Clock & tiles", 1040,
-                "Clock faces and tile count apply to Clock & Favourites. Four tiles use two columns; six tiles use three. Empty tiles let you add shortcuts. Panel headings apply to all Home layouts. Select Done, then Apply to Home to save these choices.");
+                "Clock faces and tile count apply to Clock & Favourites. Panel headings and stat names apply to all Home layouts. Select Done, then Apply to Home to save these choices.");
         LinearLayout faces = row(); faces.setBaselineAligned(false);
         java.util.List<LinearLayout> choices = new java.util.ArrayList<>();
         for (int i = 0; i < DashboardStyle.FACES.length; i++) {
@@ -1139,23 +1158,58 @@ public final class MainActivity extends Screen {
         four.setOnClickListener(view -> { chosenFavouriteTiles = 4; sync.run(); });
         six.setOnClickListener(view -> { chosenFavouriteTiles = 6; sync.run(); });
         sync.run(); tile(count, four); tile(count, six); dialog.body.addView(count);
-        View heading = helpHeading("Panel headings", 17,
-                "Show or hide card titles such as Local time, Favourites, Navigation and Media across all Home layouts. Clock timezone info, app names and weather readings remain available. Done keeps the draft; Apply to Home saves it.");
-        heading.setPadding(0, dp(8), 0, 0); dialog.body.addView(heading);
-        LinearLayout headingOptions = row();
-        Button show = button("Show headings", false, () -> {}), hide = button("Hide headings", false, () -> {});
-        Runnable syncHeadings = () -> {
-            styleButton(show, colors, false, false, chosenPanelHeadings); show.setSelected(chosenPanelHeadings);
-            styleButton(hide, colors, false, false, !chosenPanelHeadings); hide.setSelected(!chosenPanelHeadings);
-            show.setText("Show headings" + (chosenPanelHeadings ? "  ✓" : ""));
-            hide.setText("Hide headings" + (!chosenPanelHeadings ? "  ✓" : ""));
+        LinearLayout headings = homeLabelOptions("Panel headings",
+                "Show or hide card titles such as Local time, Favourites, Navigation and Media across all Home layouts. Clock timezone info, app names and weather readings remain available.",
+                "Show headings", "Hide headings", chosenPanelHeadings, selected -> chosenPanelHeadings = selected);
+        LinearLayout names = homeLabelOptions("Stat names",
+                "Hide names on pinned vehicle readings with a distinct icon. Readings without an icon keep their name. Tap any reading to open its named graph.",
+                "Show names", "Hide names", chosenStatNames, selected -> chosenStatNames = selected);
+        if (getResources().getConfiguration().screenWidthDp >= 880) {
+            LinearLayout labels = row();
+            labels.setBaselineAligned(false);
+            labels.addView(headings, new LinearLayout.LayoutParams(0, -2, 1));
+            LinearLayout.LayoutParams namesBounds = new LinearLayout.LayoutParams(0, -2, 1);
+            namesBounds.setMarginStart(dp(12));
+            labels.addView(names, namesBounds);
+            dialog.body.addView(labels);
+        } else {
+            dialog.body.addView(headings);
+            dialog.body.addView(names);
+        }
+        Runnable restore = () -> {
+            chosenClockFace = originalFace;
+            chosenFavouriteTiles = originalTiles;
+            chosenPanelHeadings = originalHeadings;
+            chosenStatNames = originalStatNames;
         };
-        show.setOnClickListener(view -> { chosenPanelHeadings = true; syncHeadings.run(); });
-        hide.setOnClickListener(view -> { chosenPanelHeadings = false; syncHeadings.run(); });
-        syncHeadings.run(); tile(headingOptions, show); tile(headingOptions, hide); dialog.body.addView(headingOptions);
-        dialog.setOnCancelListener(ignored -> { chosenClockFace = originalFace; chosenFavouriteTiles = originalTiles; chosenPanelHeadings = originalHeadings; });
-        dialog.action("Cancel", false, () -> { chosenClockFace = originalFace; chosenFavouriteTiles = originalTiles; chosenPanelHeadings = originalHeadings; dialog.dismiss(); });
+        dialog.setOnCancelListener(ignored -> restore.run());
+        dialog.action("Cancel", false, () -> { restore.run(); dialog.dismiss(); });
         dialog.action("Done", true, () -> { dialog.dismiss(); refreshAppearanceSelection(); }); dialog.show();
+    }
+
+    private LinearLayout homeLabelOptions(String title, String help, String showLabel, String hideLabel,
+            boolean visible, Consumer<Boolean> onChange) {
+        LinearLayout group = column();
+        group.setPadding(0, dp(8), 0, 0);
+        group.addView(helpHeading(title, 17, help));
+        LinearLayout options = row();
+        Button show = button(showLabel, false, () -> {});
+        Button hide = button(hideLabel, false, () -> {});
+        Consumer<Boolean> sync = shown -> {
+            styleButton(show, colors, false, false, shown);
+            styleButton(hide, colors, false, false, !shown);
+            show.setSelected(shown);
+            hide.setSelected(!shown);
+            show.setText(showLabel + (shown ? "  ✓" : ""));
+            hide.setText(hideLabel + (shown ? "" : "  ✓"));
+        };
+        show.setOnClickListener(view -> { onChange.accept(true); sync.accept(true); });
+        hide.setOnClickListener(view -> { onChange.accept(false); sync.accept(false); });
+        sync.accept(visible);
+        tile(options, show);
+        tile(options, hide);
+        group.addView(options);
+        return group;
     }
 
     private static final class ThemeCheck extends Drawable {
@@ -1228,7 +1282,8 @@ public final class MainActivity extends Screen {
         boolean unchanged = current == chosenLayout
                 && super.currentBackground().equals(chosenBackground)
                 && super.currentClockFace().equals(chosenClockFace) && super.currentFavouriteTiles() == chosenFavouriteTiles
-                && super.currentPanelHeadings() == chosenPanelHeadings;
+                && super.currentPanelHeadings() == chosenPanelHeadings
+                && currentStatNames() == chosenStatNames;
         defaultHome.setText(active && unchanged ? "Open Home" : "Apply to Home");
         if (!unchanged) homeStatus.append(" · Changes ready to apply");
     }
@@ -1236,7 +1291,8 @@ public final class MainActivity extends Screen {
     private void requestHome() {
         DashboardLayout layout = chosenLayout;
         if (dashboardIsHome()) {
-            layout.save(prefs(), currentTheme(), chosenBackground, chosenClockFace, chosenFavouriteTiles, chosenPanelHeadings);
+            layout.save(prefs(), currentTheme(), chosenBackground, chosenClockFace, chosenFavouriteTiles,
+                    chosenPanelHeadings, chosenStatNames);
             refreshAppearanceSelection();
             open(homeIntent());
             return;
@@ -1258,7 +1314,8 @@ public final class MainActivity extends Screen {
         getPackageManager().setComponentEnabledSetting(
                 new ComponentName(this, getPackageName() + ".DashboardHome"),
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
-        if (!layout.stageForHome(prefs(), currentTheme(), chosenBackground, chosenClockFace, chosenFavouriteTiles, chosenPanelHeadings)) {
+        if (!layout.stageForHome(prefs(), currentTheme(), chosenBackground, chosenClockFace, chosenFavouriteTiles,
+                chosenPanelHeadings, chosenStatNames)) {
             Toast.makeText(this, "Could not save the selected layout. Try again.", Toast.LENGTH_LONG).show();
             return;
         }

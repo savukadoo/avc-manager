@@ -31,9 +31,11 @@ final class ObdGaugeView extends View {
         this.screen = screen;
         setFocusable(true);
         setClickable(true);
+        Screen.Palette colors = screen.colors;
+        android.graphics.drawable.GradientDrawable surface = screen.shape(colors.surface, 16);
+        if (colors.isMidnightBlue()) surface.setStroke(screen.dp(1), Screen.blend(colors.surface, colors.ink, .11f));
         setBackground(new RippleDrawable(ColorStateList.valueOf(
-                (screen.colors.accent & 0x00ffffff) | 0x24000000),
-                screen.shape(screen.colors.surface, 16), null));
+                (colors.accent & 0x00ffffff) | 0x24000000), surface, null));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
@@ -86,8 +88,21 @@ final class ObdGaugeView extends View {
 
         String value = hasSample() ? pid.valueText(reading.value, imperial) : "—";
         String unit = pid == null ? "" : pid.unit(imperial);
-        int valueColor = usable ? c.accent : c.muted;
-        if ("dial".equals(style)) {
+        float contentHeight = contentBottom - contentTop;
+        boolean alignedReadout = c.isMidnightBlue() && w >= dp(225) && contentHeight >= dp(40)
+                && !"trend".equals(style);
+        int valueColor = !usable ? c.muted : c.isMidnightBlue() ? c.ink : c.accent;
+        if (alignedReadout) {
+            boolean showDial = "dial".equals(style);
+            float diameter = showDial ? Math.min(dp(compact ? 73 : 106), contentHeight * .82f) : 0;
+            float available = w - inset * 2 - (showDial ? diameter + dp(12) : 0);
+            float mid = (contentTop + contentBottom) / 2;
+            float numberSize = fittedSize(sp(compact ? 33 : 43), contentHeight, 650);
+            drawInlineNumber(canvas, value, unit, inset, mid, available,
+                    numberSize, sp(compact ? 11 : 13), valueColor, c.muted);
+            if (showDial) drawDial(canvas, w - inset - diameter / 2, mid, diameter / 2,
+                    dp(compact ? 5 : 8), usable ? c.accent : c.muted, c.outline);
+        } else if ("dial".equals(style)) {
             float stroke = dp(compact ? 6 : 8);
             float radius = Math.max(dp(8), Math.min((w - inset * 2 - stroke) / 2,
                     (contentBottom - contentTop - stroke) / 1.5f));
@@ -134,14 +149,64 @@ final class ObdGaugeView extends View {
 
         paint.setStyle(Paint.Style.FILL);
         if (quality.isEmpty()) return;
-        paint.setColor(usable ? c.accent : c.muted);
+        boolean lastReading = c.isMidnightBlue() && hasSample() && !usable;
+        paint.setColor(lastReading ? Screen.LAST_READING_COLOR : usable ? c.accent : c.muted);
+        if (lastReading) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(1.5f));
+        }
         canvas.drawCircle(inset + dp(3), footerCenter, dp(3), paint);
+        paint.setStyle(Paint.Style.FILL);
         paint.setTextSize(sp(compact ? 10 : 11));
         paint.setTypeface(Typeface.create(Typeface.DEFAULT, 500, false));
-        paint.setColor(c.muted);
+        paint.setColor(lastReading ? Screen.LAST_READING_COLOR : c.muted);
         String state = TextUtils.ellipsize(quality, new android.text.TextPaint(paint),
                 w - inset * 2 - dp(15), TextUtils.TruncateAt.END).toString();
         canvas.drawText(state, inset + dp(14), footerBaseline, paint);
+    }
+
+    private void drawInlineNumber(Canvas canvas, String value, String unit, float x, float centerY,
+            float width, float desiredSize, float unitSize, int valueColor, int unitColor) {
+        paint.setTypeface(Typeface.create(Typeface.DEFAULT, 500, false));
+        paint.setTextSize(unitSize);
+        float unitWidth = Math.min(paint.measureText(unit), width * .43f);
+        float gap = unit.isEmpty() ? 0 : dp(9);
+
+        paint.setTypeface(Typeface.create(Typeface.DEFAULT, 650, false));
+        paint.setFontFeatureSettings("tnum");
+        paint.setTextSize(desiredSize);
+        float maxValueWidth = Math.max(dp(12), width - unitWidth - gap);
+        if (paint.measureText(value) > maxValueWidth) {
+            paint.setTextSize(desiredSize * maxValueWidth / paint.measureText(value));
+        }
+        float baseline = centerY - (paint.ascent() + paint.descent()) / 2;
+        paint.setColor(valueColor);
+        canvas.drawText(value, x, baseline, paint);
+        float unitX = x + paint.measureText(value) + gap;
+        paint.setFontFeatureSettings(null);
+
+        paint.setTypeface(Typeface.create(Typeface.DEFAULT, 500, false));
+        paint.setTextSize(unitSize);
+        paint.setColor(unitColor);
+        String caption = TextUtils.ellipsize(unit, new android.text.TextPaint(paint),
+                width - (unitX - x), TextUtils.TruncateAt.END).toString();
+        canvas.drawText(caption, unitX, baseline, paint);
+    }
+
+    private void drawDial(Canvas canvas, float x, float y, float radius, float stroke, int color, int track) {
+        if (radius < dp(8)) return;
+        RectF arc = new RectF(x - radius, y - radius, x + radius, y + radius);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeWidth(stroke);
+        paint.setColor(track);
+        canvas.drawArc(arc, 150, 240, false, paint);
+        if (hasSample() && pid.max > pid.min) {
+            float amount = (float) Math.max(0, Math.min(1, (reading.value - pid.min) / (pid.max - pid.min)));
+            paint.setColor(color);
+            canvas.drawArc(arc, 150, 240 * amount, false, paint);
+        }
+        paint.setStyle(Paint.Style.FILL);
     }
 
     /** Fit the complete value/unit stack inside the measured content area at the user's font scale. */

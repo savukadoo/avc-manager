@@ -24,7 +24,6 @@ final class ClockFaceView extends FrameLayout {
     private final String face;
     private LinearLayout dateRow;
     private TextClock dateText;
-    private TextClock analogueTime;
     private float dialRadius;
     private float dialCenterY;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -46,20 +45,7 @@ final class ClockFaceView extends FrameLayout {
         this.face = DashboardStyle.validFace(face);
         setWillNotDraw(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
-        if (timezoneAction) {
-            addDateRow();
-            if ("analogue".equals(this.face)) {
-                analogueTime = new TextClock(screen);
-                analogueTime.setFormat24Hour("HH:mm");
-                analogueTime.setFormat12Hour("h:mm a");
-                analogueTime.setSingleLine(true);
-                analogueTime.setIncludeFontPadding(false);
-                analogueTime.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
-                analogueTime.setTextColor(screen.colors.ink);
-                analogueTime.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                addView(analogueTime, new LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL));
-            }
-        }
+        if (timezoneAction) addDateRow();
     }
 
     private void addDateRow() {
@@ -86,7 +72,13 @@ final class ClockFaceView extends FrameLayout {
         addView(dateRow, new LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL));
     }
 
+    private boolean largeDigital(int width, int height) {
+        return dateRow != null && "digital".equals(face) && screen.colors.isMidnightBlue()
+                && width >= screen.dp(420) && height >= screen.dp(225);
+    }
+
     private float clockSize(int width, int height) {
+        if (largeDigital(width, height)) return Math.min(sp(66), Math.min(width * .28f, height * .36f));
         return Math.min(sp(52), Math.min(width * .26f, height * .28f));
     }
 
@@ -108,12 +100,6 @@ final class ClockFaceView extends FrameLayout {
         if (dateRow != null) {
             int maxWidth = Math.max(0, MeasureSpec.getSize(widthSpec) - screen.dp(56));
             float size = dateSize(MeasureSpec.getSize(heightSpec));
-            if (analogueTime != null) {
-                float readoutSize = Math.max(sp(13), size * 1.2f);
-                if (analogueTime.getTextSize() != readoutSize) analogueTime.setTextSize(TypedValue.COMPLEX_UNIT_PX, readoutSize);
-                // In very short windows the dial itself still gives the time.
-                analogueTime.setVisibility(MeasureSpec.getSize(heightSpec) < screen.dp(118) ? GONE : VISIBLE);
-            }
             if (dateText.getMaxWidth() != maxWidth) dateText.setMaxWidth(maxWidth);
             if (dateText.getTextSize() != size) dateText.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
         }
@@ -122,9 +108,10 @@ final class ClockFaceView extends FrameLayout {
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
-        if (analogueTime != null) {
+        if (dateRow == null) return;
+        if ("analogue".equals(face)) {
             layoutAnalogue();
-        } else if (dateRow != null) {
+        } else {
             int baselineInRow = dateText.getTop() + dateText.getBaseline();
             int top = Math.round(dateBaseline(getWidth(), getHeight())) - baselineInRow;
             top = Math.max(0, Math.min(top, getHeight() - dateRow.getHeight()));
@@ -134,18 +121,15 @@ final class ClockFaceView extends FrameLayout {
 
     private void layoutAnalogue() {
         int height = getHeight();
-        boolean showReadout = analogueTime.getVisibility() == VISIBLE;
-        int dialGap = screen.dp(showReadout ? 16 : 8);
-        int captionHeight = showReadout ? analogueTime.getMeasuredHeight() + screen.dp(10) : 0;
-        int reserved = dialGap + captionHeight + dateRow.getHeight();
+        int gap = screen.dp(8);
+        int reserved = dateRow.getHeight() + gap;
         int diameter = Math.max(0, Math.min(height - reserved - 2 * screen.dp(6),
-                Math.round(Math.min(getWidth() * .74f, height * .62f))));
+                Math.round(Math.min(getWidth() * .65f, height * .69f))));
         int top = Math.max(0, (height - diameter - reserved) / 2);
         dialRadius = diameter / 2f;
         dialCenterY = top + dialRadius;
-        int captionTop = top + diameter + dialGap;
-        if (showReadout) analogueTime.offsetTopAndBottom(captionTop - analogueTime.getTop());
-        dateRow.offsetTopAndBottom(captionTop + captionHeight - dateRow.getTop());
+        int dateTop = Math.max(0, Math.min(top + diameter + gap, height - dateRow.getHeight()));
+        dateRow.offsetTopAndBottom(dateTop - dateRow.getTop());
     }
 
     @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); tick.run(); }
@@ -204,16 +188,20 @@ final class ClockFaceView extends FrameLayout {
         float small = dateSize(getHeight());
         Screen.Palette c = screen.colors;
         if ("analogue".equals(face)) {
-            float radius = analogueTime == null ? Math.min(w * .37f, h * .31f) : dialRadius;
-            float cy = analogueTime == null ? h * .43f : dialCenterY;
-            paint.setColor(c.selection); paint.setStyle(Paint.Style.FILL);
+            float radius = dateRow == null ? Math.min(w * .37f, h * .31f) : dialRadius;
+            float cy = dateRow == null ? h * .43f : dialCenterY;
+            boolean midnight = c.isMidnightBlue();
+            paint.setColor(midnight ? c.background : c.selection); paint.setStyle(Paint.Style.FILL);
             canvas.drawCircle(x, cy, radius, paint);
-            paint.setColor(c.accent); paint.setStrokeWidth(Math.max(1, radius * .018f)); paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(midnight ? c.outline : c.accent);
+            paint.setStrokeWidth(Math.max(1, radius * .018f));
+            paint.setStyle(Paint.Style.STROKE);
             canvas.drawCircle(x, cy, radius, paint); paint.setStyle(Paint.Style.FILL);
             for (int i = 0; i < 12; i++) {
                 double angle = i * Math.PI / 6;
                 float inner = radius * (i % 3 == 0 ? .83f : .9f);
-                paint.setColor(c.muted); paint.setStrokeWidth(Math.max(1, radius * .012f));
+                paint.setColor(midnight && i % 3 == 0 ? c.ink : c.muted);
+                paint.setStrokeWidth(Math.max(1, radius * .018f));
                 canvas.drawLine(x + (float)Math.sin(angle) * inner, cy - (float)Math.cos(angle) * inner,
                         x + (float)Math.sin(angle) * radius * .95f, cy - (float)Math.cos(angle) * radius * .95f, paint);
             }
@@ -224,10 +212,6 @@ final class ClockFaceView extends FrameLayout {
             paint.setColor(c.accent); paint.setStrokeWidth(radius * .035f);
             canvas.drawLine(x, cy, x + (float)Math.sin(minute) * radius * .77f, cy - (float)Math.cos(minute) * radius * .77f, paint);
             canvas.drawCircle(x, cy, Math.max(3, radius * .05f), paint);
-            if (analogueTime == null) {
-                label(canvas, time + (period.isEmpty() ? "" : " " + period), x,
-                        cy + radius + small * 1.5f, small * 1.2f, c.ink, 600, w - 20);
-            }
         } else if ("split".equals(face)) {
             float gap = Math.max(8, w * .025f), box = (w - gap * 3) / 2;
             float top = y - font, bottom = y + font * .55f;
@@ -241,7 +225,8 @@ final class ClockFaceView extends FrameLayout {
             label(canvas, hours, x, y - big * .12f, big, c.ink, 600, w - 20);
             label(canvas, minutes, x, y + big * .95f, big, c.accent, 500, w - 20);
         } else {
-            label(canvas, time, x, y + font * .15f, font, c.ink, 500, w - 20);
+            int weight = largeDigital(getWidth(), getHeight()) ? 600 : 500;
+            label(canvas, time, x, y + font * .15f, font, c.ink, weight, w - 20);
         }
         if (dateRow == null && (!"analogue".equals(face) || h > 150)) {
             String caption = "digital".equals(face) && !period.isEmpty() ? period + " · " + date : date;

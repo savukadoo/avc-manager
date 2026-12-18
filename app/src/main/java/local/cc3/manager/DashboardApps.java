@@ -132,14 +132,26 @@ final class DashboardApps {
             return intent;
         }
 
-        Drawable icon(Screen screen) throws PackageManager.NameNotFoundException {
+        Drawable icon(Screen screen) {
+            if (metric != null) {
+                int glyph = metricGlyph(metric);
+                if (glyph != 0) return screen.consoleIcon(glyph);
+            }
             if (function == Function.MUSIC) return screen.consoleIcon(R.drawable.ic_shortcut_usb_music);
             if (function == Function.VIDEO) return screen.consoleIcon(R.drawable.ic_media_video);
             if (function != null) return screen.consoleIcon(NavigationStyle.icon(function.section));
-            for (App app : App.values()) {
-                if (app.glyph != 0 && app.packageName.equals(id)) return screen.consoleIcon(app.glyph);
-            }
-            return screen.getPackageManager().getApplicationIcon(id);
+            return LauncherAppIcon.forApp(screen, id, null, label);
+        }
+    }
+
+    static int metricGlyph(ObdPid metric) {
+        switch (metric.id) {
+            case "coolant": return R.drawable.ic_metric_coolant;
+            case "rpm": return R.drawable.ic_metric_engine_speed;
+            case "map": return R.drawable.ic_metric_manifold;
+            case "voltage": return R.drawable.ic_metric_voltage;
+            case "dpf_soot": return R.drawable.ic_metric_dpf;
+            default: return 0;
         }
     }
 
@@ -548,14 +560,10 @@ final class DashboardApps {
         tileBackground.addState(new int[0], screen.shape(screen.colors.surface, 14));
         tile.setBackground(new RippleDrawable(ColorStateList.valueOf(0x55888888), tileBackground, null));
         tile.setChecked(selected);
-        try {
-            Drawable icon = choice.icon(screen);
-            icon.setBounds(0, 0, screen.dp(34), screen.dp(34));
-            tile.setCompoundDrawablesRelative(icon, null, null, null);
-            tile.setCompoundDrawablePadding(screen.dp(12));
-        } catch (PackageManager.NameNotFoundException ignored) {
-            // A package can disappear while the list is being prepared.
-        }
+        Drawable icon = choice.icon(screen);
+        icon.setBounds(0, 0, screen.dp(34), screen.dp(34));
+        tile.setCompoundDrawablesRelative(icon, null, null, null);
+        tile.setCompoundDrawablePadding(screen.dp(12));
         return tile;
     }
 }

@@ -8,10 +8,12 @@ public final class DashboardPreviewActivity extends DashboardActivity {
     private static final String THEME = "preview_theme";
     private static final String BACKGROUND = "preview_background";
 
-    static Intent intent(Context context, DashboardLayout layout, String theme, String background, String face, int tiles, boolean headings) {
+    static Intent intent(Context context, DashboardLayout layout, String theme, String background, String face,
+            int tiles, boolean headings, boolean statNames) {
         return new Intent(context, DashboardPreviewActivity.class).putExtra(LAYOUT, layout.id)
                 .putExtra(THEME, theme).putExtra(BACKGROUND, background)
-                .putExtra("preview_clock", face).putExtra("preview_tiles", tiles).putExtra("preview_headings", headings);
+                .putExtra("preview_clock", face).putExtra("preview_tiles", tiles)
+                .putExtra("preview_headings", headings).putExtra("preview_stat_names", statNames);
     }
 
     @Override String currentTheme() {
@@ -28,6 +30,9 @@ public final class DashboardPreviewActivity extends DashboardActivity {
     @Override String currentClockFace() { return DashboardStyle.validFace(getIntent().getStringExtra("preview_clock")); }
     @Override int currentFavouriteTiles() { return getIntent().getIntExtra("preview_tiles", super.currentFavouriteTiles()) == 4 ? 4 : 6; }
     @Override boolean currentPanelHeadings() { return getIntent().getBooleanExtra("preview_headings", super.currentPanelHeadings()); }
+    @Override boolean currentStatNames() {
+        return getIntent().getBooleanExtra("preview_stat_names", super.currentStatNames());
+    }
 
     @Override DashboardLayout previewLayout() {
         return DashboardLayout.fromId(getIntent().getStringExtra(LAYOUT));

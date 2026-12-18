@@ -336,12 +336,8 @@ final class LauncherDrawer {
                 label.setText(value.label);
                 setContentDescription(value.label);
                 setTooltipText(value.label);
-                Drawable drawable;
-                try { drawable = screen.getPackageManager().getActivityIcon(value.component); }
-                catch (PackageManager.NameNotFoundException | RuntimeException unavailable) {
-                    drawable = screen.getPackageManager().getDefaultActivityIcon();
-                }
-                icon.setImageDrawable(drawable);
+                icon.setImageDrawable(LauncherAppIcon.forApp(screen, value.component.getPackageName(),
+                        value.component, value.label));
             }
         }
     }

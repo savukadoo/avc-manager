@@ -154,7 +154,8 @@ final class WeatherWidget extends FrameLayout implements java.io.Closeable {
             String dayLabel = i == 0 ? "Today" : date.format(DateTimeFormatter.ofPattern("EEE", locale));
             WeatherRepository.Day day = find(forecast, date);
             text(canvas, dayLabel, x, dp(71), sp(10.5f), i == 0 ? colors.accent : colors.muted, i == 0, true, cell - dp(2));
-            icon(canvas, x, dp(89), dp(12), day == null ? -1 : day.code, stale ? colors.muted : colors.accent,
+            int iconColor = stale || (colors.isMidnightBlue() && i != 0) ? colors.muted : colors.accent;
+            icon(canvas, x, dp(89), dp(12), day == null ? -1 : day.code, iconColor,
                     i == 0 ? colors.selection : colors.surface);
             text(canvas, temperature(day == null ? Double.NaN : day.high), x, dp(122), sp(i == 0 ? 14.5f : 13), stale ? colors.muted : colors.ink, true, true, cell - dp(2));
             text(canvas, temperature(day == null ? Double.NaN : day.low), x, dp(143), sp(10.5f), colors.muted, false, true, cell - dp(2));

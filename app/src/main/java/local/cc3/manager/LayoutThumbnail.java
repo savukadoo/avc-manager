@@ -39,8 +39,7 @@ final class LayoutThumbnail extends View {
         if (layout == DashboardLayout.BIG_SHORTCUTS || layout == DashboardLayout.CLOCK_FAVORITES) {
             for (DashboardApps.Choice choice : pinned) {
                 if (shortcuts.size() == 8) break;
-                try { shortcuts.add(choice.icon(screen)); }
-                catch (android.content.pm.PackageManager.NameNotFoundException removed) { /* App was removed. */ }
+                shortcuts.add(choice.icon(screen));
             }
         }
         paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));

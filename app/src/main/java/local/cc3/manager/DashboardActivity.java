@@ -3,7 +3,6 @@ package local.cc3.manager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.text.Layout;
@@ -39,6 +38,7 @@ import local.cc3.obd.android.ObdBluetooth;
 public class DashboardActivity extends Screen {
     private static final String STOCK_HOME = "com.android.launcher4";
     private static final int TARGET_SIZE = 76;
+    private boolean horizontalShortcuts;
 
     private List<DashboardApps.Choice> pinned;
     private final Map<App, Intent> installedApps = new EnumMap<>(App.class);
@@ -122,6 +122,9 @@ public class DashboardActivity extends Screen {
         preview = sample != null;
         DashboardLayout layout = preview ? sample : DashboardLayout.selected(prefs());
         prepareWindow();
+        horizontalShortcuts = getResources().getConfiguration().screenWidthDp >= 1080
+                && (layout == DashboardLayout.CC4_CARDS
+                    || (layout == DashboardLayout.CLOCK_FAVORITES && colors.isMidnightBlue()));
         workspace = column();
         workspace.setBackground(workspaceBackground());
         addHeader();
@@ -266,7 +269,12 @@ public class DashboardActivity extends Screen {
     private LinearLayout panel(String title) {
         LinearLayout panel = column();
         panel.setPadding(dp(12), dp(12), dp(12), dp(12));
-        panel.setBackground(shape((colors.surface & 0x00ffffff) | 0xeb000000, 20));
+        android.graphics.drawable.GradientDrawable surface =
+                shape((colors.surface & 0x00ffffff) | 0xeb000000, 20);
+        if (horizontalShortcuts && colors.isMidnightBlue()) {
+            surface.setStroke(dp(1), blend(colors.surface, colors.ink, 0.10f));
+        }
+        panel.setBackground(surface);
         if (currentPanelHeadings()) {
             TextView heading = text(title, 17, colors.ink, 650);
             heading.setAccessibilityHeading(true);
@@ -375,8 +383,7 @@ public class DashboardActivity extends Screen {
                 Intent intent = installedApps.get(app);
                 if (intent == null) continue;
                 Button projection = target(app.label, false, () -> open(intent));
-                try { inlineButtonIcon(projection, shortcutIcon(app, intent)); }
-                catch (PackageManager.NameNotFoundException ignored) { /* Keep the text label. */ }
+                inlineButtonIcon(projection, shortcutIcon(app, intent));
                 addDockAction(dock, vertical, projection);
             }
         }
@@ -417,13 +424,25 @@ public class DashboardActivity extends Screen {
         return button;
     }
 
-    private Drawable shortcutIcon(App app, Intent intent) throws PackageManager.NameNotFoundException {
-        return app.glyph == 0 ? getPackageManager().getActivityIcon(intent)
-                : consoleIcon(app.glyph);
+    private Drawable shortcutIcon(App app, Intent intent) {
+        return LauncherAppIcon.forApp(this, app.packageName, intent.getComponent(), app.label);
     }
 
     private void useShortcutIcon(Button button, Drawable icon) {
         String label = button.getText().toString();
+        if (horizontalShortcuts) {
+            icon.setBounds(0, 0, dp(56), dp(56));
+            button.setCompoundDrawablesRelative(icon, null, null, null);
+            button.setCompoundDrawablePadding(dp(13));
+            button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            button.setIncludeFontPadding(false);
+            button.setPadding(dp(16), dp(10), dp(12), dp(10));
+            button.setMaxLines(2);
+            button.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            button.setMinHeight(dp(108));
+            button.setContentDescription(label);
+            return;
+        }
         InsetDrawable spacedIcon = new InsetDrawable(icon, 0, 0, 0, dp(10));
         spacedIcon.setBounds(0, 0, dp(64), dp(74));
         SpannableString iconAndLabel = new SpannableString("\ufffc\n" + label);
@@ -468,8 +487,7 @@ public class DashboardActivity extends Screen {
     private Button shortcut(App app, Intent intent) {
         Button button = target(app.label, false, () -> open(intent));
         arrangeOnHold(button, app.packageName);
-        try { useShortcutIcon(button, shortcutIcon(app, intent)); }
-        catch (PackageManager.NameNotFoundException ignored) { /* Keep the accessible label. */ }
+        useShortcutIcon(button, shortcutIcon(app, intent));
         return button;
     }
 
@@ -518,32 +536,63 @@ public class DashboardActivity extends Screen {
         for (Map.Entry<Button, ObdPid> entry : metricTiles.entrySet()) {
             ObdPid pid = entry.getValue();
             ObdEngine.Reading reading = snapshot.readings.get(pid.id);
-            String value;
+            String value = "—", unit = "", status;
+            boolean live = false;
             if (reading != null && reading.timestampMillis > 0 && Double.isFinite(reading.value)) {
                 long age = now - reading.timestampMillis;
                 long window = Math.max(10000, Math.max(pid.intervalMillis, vehicle.engine.refreshCycleMillis()) * 2 + 2500);
-                boolean live = snapshot.phase == ObdEngine.Phase.MONITORING && age >= 0 && age <= window
+                live = snapshot.phase == ObdEngine.Phase.MONITORING && age >= 0 && age <= window
                         && (reading.error == null || reading.error.isEmpty());
-                value = (live ? "" : "Last · ") + pid.valueText(reading.value, imperial) + " " + pid.unit(imperial);
+                value = pid.valueText(reading.value, imperial);
+                unit = pid.unit(imperial);
+                status = live ? "Live" : "Last reading";
             } else {
                 ObdSensorCheck check = snapshot.sensorChecks.get(pid.id);
-                if (snapshot.phase == ObdEngine.Phase.ERROR) value = "Connection lost";
-                else if (snapshot.phase == ObdEngine.Phase.DISCONNECTED) value = "Disconnected";
-                else if (snapshot.phase == ObdEngine.Phase.PAUSED) value = "Paused";
-                else if (check != null && !snapshot.supported.contains(pid.id)) value = check.label();
-                else value = "Waiting…";
+                if (snapshot.phase == ObdEngine.Phase.ERROR) status = "Connection lost";
+                else if (snapshot.phase == ObdEngine.Phase.DISCONNECTED) status = "Disconnected";
+                else if (snapshot.phase == ObdEngine.Phase.PAUSED) status = "Paused";
+                else if (check != null && !snapshot.supported.contains(pid.id)) status = check.label();
+                else status = "Waiting…";
             }
-            setMetricText(entry.getKey(), pid, value.trim());
+            setMetricText(entry.getKey(), pid, value, unit, status, live);
         }
     }
 
-    private void setMetricText(Button tile, ObdPid pid, String value) {
-        String text = value + "\n" + pid.label;
+    private void setMetricText(Button tile, ObdPid pid, String value, String unit, String status, boolean live) {
+        int glyph = DashboardApps.metricGlyph(pid);
+        boolean iconOnly = glyph != 0 && !currentStatNames();
+        String label = pid.dashboardLabel();
+        if (glyph != 0) label = iconOnly ? "\ufffc" : "\ufffc\u00a0\u00a0" + label;
+        String displayUnit = unit.isEmpty() ? "" : "\u00a0" + unit.replace(' ', '\u00a0');
+        String text = label + "\n" + value + displayUnit + "\n" + status;
         if (text.contentEquals(tile.getText())) return;
+
         SpannableString caption = new SpannableString(text);
-        caption.setSpan(new android.text.style.RelativeSizeSpan(1.22f), 0, value.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        int numberStart = label.length() + 1;
+        int numberEnd = numberStart + value.length();
+        int statusStart = numberEnd + displayUnit.length() + 1;
+        int flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
+        if (glyph != 0) {
+            Drawable icon = consoleIcon(glyph);
+            int size = dp(iconOnly ? 34 : 30);
+            icon.setBounds(0, 0, size, size);
+            caption.setSpan(new ButtonIconSpan(icon), 0, 1, flags);
+        }
+        caption.setSpan(new android.text.style.RelativeSizeSpan(1.56f), numberStart, numberEnd, flags);
+        caption.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), numberStart, numberEnd, flags);
+        if (!live) {
+            caption.setSpan(new android.text.style.ForegroundColorSpan(colors.muted), numberStart, numberEnd, flags);
+        }
+        if (!displayUnit.isEmpty()) {
+            caption.setSpan(new android.text.style.RelativeSizeSpan(.87f), numberEnd, statusStart - 1, flags);
+            caption.setSpan(new android.text.style.ForegroundColorSpan(colors.muted), numberEnd, statusStart - 1, flags);
+        }
+        int statusColor = live ? colors.accent : "—".equals(value) ? colors.muted : LAST_READING_COLOR;
+        caption.setSpan(new android.text.style.RelativeSizeSpan(.87f), statusStart, text.length(), flags);
+        caption.setSpan(new android.text.style.ForegroundColorSpan(statusColor), statusStart, text.length(), flags);
         tile.setText(caption);
-        tile.setContentDescription(pid.label + ", " + value + ", open history");
+        String spoken = "—".equals(value) ? "No reading" : (value + " " + unit).trim();
+        tile.setContentDescription(pid.label + ", " + spoken + ", " + status + ", open history");
     }
 
     private Button choiceButton(DashboardApps.Choice choice) {
@@ -551,15 +600,16 @@ public class DashboardActivity extends Screen {
         arrangeOnHold(button, choice.id);
         if (choice.metric != null) {
             button.setGravity(Gravity.CENTER);
-            button.setPadding(dp(6), dp(4), dp(6), dp(4));
-            button.setMaxLines(3);
-            button.setAutoSizeTextTypeUniformWithConfiguration(12, 18, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-            setMetricText(button, choice.metric, "—");
+            button.setPadding(dp(10), dp(6), dp(10), dp(6));
+            button.setIncludeFontPadding(false);
+            button.setLineSpacing(dp(2), 1);
+            button.setMaxLines(4);
+            button.setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            setMetricText(button, choice.metric, "—", "", "Waiting…", false);
             metricTiles.put(button, choice.metric);
             return button;
         }
-        try { useShortcutIcon(button, choice.icon(this)); }
-        catch (PackageManager.NameNotFoundException ignored) { /* Keep the text label. */ }
+        useShortcutIcon(button, choice.icon(this));
         return button;
     }
 
@@ -619,7 +669,11 @@ public class DashboardActivity extends Screen {
             add.setContentDescription("Add favourite shortcut");
             favourites.add(add);
         }
-        for (Button favourite : favourites) if (!metricTiles.containsKey(favourite)) alignFavourite(favourite);
+        if (!horizontalShortcuts) {
+            for (Button favourite : favourites) {
+                if (!metricTiles.containsKey(favourite)) alignFavourite(favourite);
+            }
+        }
         int columns = capacity == 6 && getResources().getConfiguration().screenWidthDp >= 900 ? 3 : 2;
         addShortcuts(apps, columns, favourites);
         if (getResources().getConfiguration().screenWidthDp < 720) {
@@ -702,6 +756,10 @@ public class DashboardActivity extends Screen {
         if (favourite != null) {
             Button shortcut = railAction(favourite.label, () -> open(favourite.intent(this)));
             arrangeOnHold(shortcut, favourite.id);
+            Drawable icon = favourite.icon(this);
+            icon.setBounds(0, 0, dp(30), dp(30));
+            shortcut.setCompoundDrawablesRelative(null, icon, null, null);
+            shortcut.setCompoundDrawablePadding(dp(4));
             shortcut.setSingleLine(false);
             shortcut.setMaxLines(3);
             addFullWidth(rail, shortcut);
@@ -723,6 +781,7 @@ public class DashboardActivity extends Screen {
         manager.setCompoundDrawables(null, cog, null, null);
         manager.setCompoundDrawablePadding(dp(4)); manager.setText("AVC Manager");
         manager.setSingleLine(true);
+        manager.setMinimumHeight(dp(TARGET_SIZE));
         addFullWidth(rail, manager);
         return rail;
     }

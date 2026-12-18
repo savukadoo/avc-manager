@@ -120,8 +120,10 @@ final class HomeBackground {
             float w = b.width(), h = b.height();
             canvas.drawColor(colors.background);
             int rgb = colors.accent & 0x00ffffff;
+            int glow = colors.isMidnightBlue() ? 0x2A000000 : 0x60000000;
+            int fade = colors.isMidnightBlue() ? 0x0C000000 : 0x18000000;
             paint.setShader(new RadialGradient(w * .75f, h * .25f, Math.max(w, h) * .85f,
-                    new int[] {rgb | 0x60000000, rgb | 0x18000000, rgb}, null, Shader.TileMode.CLAMP));
+                    new int[] {rgb | glow, rgb | fade, rgb}, null, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, w, h, paint); paint.setShader(null);
             if ("contour".equals(style)) {
                 paint.setColor(rgb | 0x45000000); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(Math.max(.7f, w / 1400));

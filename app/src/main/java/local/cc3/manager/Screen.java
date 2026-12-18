@@ -34,6 +34,8 @@ import android.widget.Toast;
 
 abstract class Screen extends Activity {
     static final String APPEARANCE = "appearance";
+    static final int LAST_READING_COLOR = 0xFFF2C486;
+
     // Persisted protocol identifiers must survive a change to the display name.
     static final String STORAGE_NAME = "cc3_manager";
     static final String MANAGER_ROUTE = STORAGE_NAME + "_route";
@@ -64,12 +66,14 @@ abstract class Screen extends Activity {
             this.ink = Color.parseColor(ink);
             this.muted = Color.parseColor(muted);
             this.onAccent = Color.parseColor(onAccent);
-            outline = blend(this.surface, this.muted, 0.30f);
-            selection = blend(this.surface, this.accent, 0.15f);
+            outline = blend(this.surface, this.muted, isMidnightBlue() ? 0.21f : 0.30f);
+            selection = blend(this.surface, this.accent, isMidnightBlue() ? 0.12f : 0.15f);
         }
+
+        boolean isMidnightBlue() { return accentStyle == R.style.AvcMidnightAccent; }
     }
 
-    private static int blend(int from, int to, float ratio) {
+    static int blend(int from, int to, float ratio) {
         return Color.rgb(Math.round(Color.red(from) * (1 - ratio) + Color.red(to) * ratio),
                 Math.round(Color.green(from) * (1 - ratio) + Color.green(to) * ratio),
                 Math.round(Color.blue(from) * (1 - ratio) + Color.blue(to) * ratio));
@@ -78,8 +82,8 @@ abstract class Screen extends Activity {
     static Palette palette(Context context, String theme) {
         switch (theme) {
             case "Midnight Blue":
-                return new Palette(context, R.style.AvcMidnightAccent, "CC3-inspired · Indigo and cyan",
-                        "#10132A", "#20254A", "#F3F5FF", "#BAC6E4", "#062430");
+                return new Palette(context, R.style.AvcMidnightAccent, "CC3-inspired · Midnight slate and cyan",
+                        "#101720", "#1B2735", "#F3F6FC", "#B2C2D5", "#062430");
             case "Dusk":
                 return new Palette(context, R.style.AvcDuskAccent, "Plum and orchid",
                         "#1A1422", "#2B2135", "#FAF2FC", "#D6C1DB", "#35152E");
@@ -109,6 +113,7 @@ abstract class Screen extends Activity {
     String currentClockFace() { return DashboardStyle.face(prefs()); }
     int currentFavouriteTiles() { return DashboardStyle.tiles(prefs()); }
     boolean currentPanelHeadings() { return DashboardStyle.headings(prefs()); }
+    boolean currentStatNames() { return DashboardStyle.statNames(prefs()); }
 
     Drawable workspaceBackground() {
         return HomeBackground.drawable(this, currentTheme(), currentBackground(), false);
@@ -195,9 +200,9 @@ abstract class Screen extends Activity {
     Drawable consoleIcon(int glyph) {
         GradientDrawable plate = new GradientDrawable();
         plate.setShape(GradientDrawable.OVAL);
-        plate.setColor(colors.selection);
+        plate.setColor(colors.isMidnightBlue() ? blend(colors.surface, colors.ink, .13f) : colors.selection);
         Drawable artwork = getDrawable(glyph).mutate();
-        artwork.setTint(colors.accent);
+        artwork.setTint(colors.isMidnightBlue() ? colors.ink : colors.accent);
         return new LayerDrawable(new Drawable[] {plate, new InsetDrawable(artwork, 0.16f)});
     }
 
