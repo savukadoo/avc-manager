@@ -11,7 +11,7 @@ python3 tools/sbom.py
 bash tools/check-native.sh
 python3 -m compileall -q tools tests/local
 for script in build.sh tools/*.sh tests/local/*.sh; do bash -n "$script"; done
-: "${SEMGREP_BIN:=semgrep}"
-"$SEMGREP_BIN" scan --config .semgrep.yml --metrics off --disable-version-check --no-git-ignore --error app modules tools third_party
+: "${OPENGREP_BIN:=opengrep}"
+"$OPENGREP_BIN" scan --config .semgrep.yml --no-git-ignore --error app modules tools third_party
 bash build.sh
 python3 tools/check-apk-security.py
