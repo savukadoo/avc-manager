@@ -10,7 +10,7 @@ Public release **0.5.23** (build 66) gives installed apps a shared icon style on
 
 ## Install on a head unit
 
-Download the signed APK from [GitHub Releases](https://github.com/savukadoo/avc-manager/releases). The package targets arm64 TEYES CC3 and compatible FYT head units with Android 10 or newer. Park before setting up the app.
+Open the project's **Releases** page on GitHub and download the signed APK. The package targets arm64 TEYES CC3 and compatible FYT head units with Android 10 or newer. Park before setting up the app.
 
 1. Download the APK on the head unit or copy it onto a USB drive.
 2. Open the APK in the head unit’s browser downloads or file manager. If Android prompts, enable **Allow from this source** for that app, then select **Install**.
